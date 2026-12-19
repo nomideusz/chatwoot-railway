@@ -1,4 +1,4 @@
-FROM chatwoot/chatwoot:v4.20.3
+FROM chatwoot/chatwoot:v4.21.0
 
 # Sidekiq: emails, automations, campaign sends, webhook delivery.
 ENV RAILS_ENV=production \

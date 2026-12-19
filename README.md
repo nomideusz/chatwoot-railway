@@ -38,8 +38,8 @@ Service map:
 
 | Service | Image | Role |
 |---|---|---|
-| web | `chatwoot/chatwoot:v4.20.3` | Rails app + ActionCable, public domain; runs `rails db:chatwoot_prepare` pre-deploy |
-| worker | `chatwoot/chatwoot:v4.20.3` (CMD sidekiq) | Background jobs: mail, automations, campaigns |
+| web | `chatwoot/chatwoot:v4.21.0` | Rails app + ActionCable, public domain; runs `rails db:chatwoot_prepare` pre-deploy |
+| worker | `chatwoot/chatwoot:v4.21.0` (CMD sidekiq) | Background jobs: mail, automations, campaigns |
 | postgres | `pgvector/pgvector:pg16` | Database + vector store (Captain AI), on a volume |
 | redis | `redis:7-alpine` | Sidekiq queues + ActionCable pubsub (append-only, on a volume) |
 
@@ -55,8 +55,12 @@ Notes and limits:
 - Rails binds `::` (dual-stack) in the web Dockerfile — required for Railway's IPv6 networking.
 - Without SMTP variables (`MAILER_SENDER_EMAIL`, `SMTP_*`), password resets and email notifications are silently skipped; live chat and agent workflows work regardless.
 - Captain AI features need an OpenAI-compatible key added in Chatwoot's super-admin console; pgvector is already enabled for it. Since v4.19 Captain runs V2 only: if you used Captain V1 instructions on an older deploy, migrate them before taking this update ([guide](https://github.com/chatwoot/chatwoot/blob/v4.19.0/docs/captain_v1_sunset.md)).
-- Since v4.20.2 the conversation list can sort by last message. On a deploy that already has conversations, run the one-time backfill first: open a shell on the `web` service, run `bundle exec rails runner 'Account.find_each { |a| Migration::BackfillConversationLastMessageAtJob.perform_later(a) }'`, then turn on "Sort conversations by last message" for the account in the super-admin console ([upstream guide](https://github.com/chatwoot/chatwoot/blob/v4.20.2/docs/conversation-last-message-sort.md)). New deploys need nothing.
+- Since v4.20.2 the conversation list can sort by last message. On a deploy that already has conversations, run the one-time backfill first: open a shell on the `web` service, run `bundle exec rails runner 'Account.find_each { |a| Migration::BackfillConversationLastMessageAtJob.perform_later(a) }'`, then turn on "Sort conversations by last message" for the account in the super-admin console ([upstream guide](https://github.com/chatwoot/chatwoot/blob/v4.21.0/docs/conversation-last-message-sort.md)). New deploys need nothing.
 - Since v4.20.3 the API accepts `message_type` only by name (`"incoming"`, `"outgoing"`, `"activity"`, `"template"`); numbers such as `1` are rejected ([#16887](https://github.com/chatwoot/chatwoot/pull/16887)). If your own scripts or integrations create messages with a numeric `message_type`, switch them to the name before taking this update.
+- Since v4.21.0 three things change for existing deploys:
+  - **Slack:** incoming Slack messages are refused until the signing secret is set. Copy it from your Slack app (Basic Information, App Credentials) and enter it in the super-admin console under Settings, Slack, or set it as `SLACK_SIGNING_SECRET` on the `web` service. Without Slack, nothing to do.
+  - **Contact notes API:** `GET /contacts/:id/notes` now returns pages of 20 as `meta` and `payload` instead of a plain list. Update your own scripts if they read notes.
+  - **Exports:** contact and conversation exports need private file storage. The bundled Railway bucket is private, so nothing to do unless you switched Chatwoot to a public storage service. Two export API endpoints are also deprecated ([upstream notes](https://github.com/chatwoot/chatwoot/blob/v4.21.0/docs/release-notes/export-api-deprecations.md)).
 - Scale the `worker` service replicas if campaign sends or automations queue up.
 
 ## Why Deploy Chatwoot on Railway?
